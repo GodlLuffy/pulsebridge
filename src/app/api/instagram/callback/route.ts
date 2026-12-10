@@ -64,25 +64,37 @@ export async function GET(request: Request) {
       Date.now() + longToken.expires_in * 1000
     ).toISOString();
 
-    const admin = createAdminClient();
-    const { error: dbError } = await admin.from("instagram_accounts").upsert(
-      {
-        user_id: user.id,
-        ig_user_id: profile.user_id || shortToken.user_id,
-        username: profile.username,
-        name: profile.name ?? null,
-        account_type: profile.account_type ?? null,
-        profile_picture_url: profile.profile_picture_url ?? null,
-        followers_count: profile.followers_count ?? 0,
-        follows_count: profile.follows_count ?? 0,
-        media_count: profile.media_count ?? 0,
-        encrypted_access_token: encryptedToken,
-        token_expires_at: expiresAt,
-        scopes: [...INSTAGRAM_SCOPES],
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "user_id" }
-    );
+    const row = {
+      user_id: user.id,
+      ig_user_id: profile.user_id || shortToken.user_id,
+      username: profile.username,
+      name: profile.name ?? null,
+      account_type: profile.account_type ?? null,
+      profile_picture_url: profile.profile_picture_url ?? null,
+      followers_count: profile.followers_count ?? 0,
+      follows_count: profile.follows_count ?? 0,
+      media_count: profile.media_count ?? 0,
+      encrypted_access_token: encryptedToken,
+      token_expires_at: expiresAt,
+      scopes: [...INSTAGRAM_SCOPES],
+      updated_at: new Date().toISOString(),
+    };
+
+    // Try authenticated user client first (uses publishable/anon key + RLS), fallback to admin client
+    let dbError = (
+      await supabase
+        .from("instagram_accounts")
+        .upsert(row, { onConflict: "user_id" })
+    ).error;
+
+    if (dbError) {
+      const admin = createAdminClient();
+      dbError = (
+        await admin
+          .from("instagram_accounts")
+          .upsert(row, { onConflict: "user_id" })
+      ).error;
+    }
 
     if (dbError) {
       throw new Error(dbError.message);

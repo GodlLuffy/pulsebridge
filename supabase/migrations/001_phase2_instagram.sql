@@ -35,6 +35,19 @@ create policy "Users can delete own instagram account"
   for delete
   using (auth.uid() = user_id);
 
+drop policy if exists "Users can insert own instagram account" on public.instagram_accounts;
+create policy "Users can insert own instagram account"
+  on public.instagram_accounts
+  for insert
+  with check (auth.uid() = user_id);
+
+drop policy if exists "Users can update own instagram account" on public.instagram_accounts;
+create policy "Users can update own instagram account"
+  on public.instagram_accounts
+  for update
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
 -- Public Storage bucket so Instagram Graph API can fetch uploaded photos/videos by URL
 insert into storage.buckets (id, name, public)
 values ('instagram-media', 'instagram-media', true)
