@@ -1,27 +1,39 @@
-import Link from "next/link";
-import { KeyRound } from "lucide-react";
+import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { createClient } from "@/lib/supabase/server";
+import { ConnectAiClient } from "@/components/ConnectAiClient";
 
-export default function ConnectAiPlaceholderPage() {
+export default async function ConnectAiPage() {
+  const supabase = await createClient();
+  if (!supabase) {
+    redirect("/login");
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login?next=/connect-ai");
+  }
+
+  const hdrs = await headers();
+  const host = hdrs.get("host") || "localhost:3000";
+  const proto = hdrs.get("x-forwarded-proto") || (host.includes("localhost") ? "http" : "https");
+  const mcpUrl = `${proto}://${host}/mcp`;
+
   return (
-    <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <div className="flex items-center gap-3 text-indigo-600">
-          <KeyRound className="h-6 w-6" />
-          <h1 className="text-2xl font-bold text-slate-900">Connect AI</h1>
-        </div>
-        <p className="mt-3 text-sm text-slate-600">
-          In <strong>Phase 3 &amp; Phase 4</strong>, you will see your hosted{" "}
-          <code className="rounded bg-slate-100 px-1.5 py-0.5">/mcp</code> server URL
-          here, create &amp; delete API keys, and copy-paste the setup for Antigravity,
-          Claude Code, and Claude web/app.
+    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+      <div className="mb-8">
+        <h1 className="text-2xl font-bold text-slate-900">Connect AI</h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Create an API key and connect Antigravity or Claude Code to your hosted{" "}
+          <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">/mcp</code>{" "}
+          server.
         </p>
-        <Link
-          href="/dashboard"
-          className="mt-6 inline-block rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-        >
-          Back to Dashboard
-        </Link>
       </div>
+
+      <ConnectAiClient mcpUrl={mcpUrl} />
     </div>
   );
 }
