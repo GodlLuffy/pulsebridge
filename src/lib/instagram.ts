@@ -237,6 +237,7 @@ export async function fetchInstagramProfile(
     }
 
     // 1. Unified Login (SUAT): check debug_token granular_scopes for the selected Instagram target_ids
+    let debugSummary = "debug_token not run";
     const appId = process.env.INSTAGRAM_APP_ID;
     const appSecret = process.env.INSTAGRAM_APP_SECRET;
     if (appId && appSecret) {
@@ -247,36 +248,35 @@ export async function fetchInstagramProfile(
       const debugData = await debugRes.json();
       const granularScopes: Array<{ scope?: string; target_ids?: string[] }> =
         debugData?.data?.granular_scopes ?? [];
+      debugSummary = debugRes.ok
+        ? `scopes=${JSON.stringify(granularScopes)}`
+        : `debug_err=${debugData?.error?.message || debugRes.status}`;
 
-      const igScope = granularScopes.find(
-        (g) =>
-          (g.scope?.startsWith("instagram_") || g.scope === "instagram_basic") &&
-          Array.isArray(g.target_ids) &&
-          g.target_ids.length > 0
-      );
-
-      for (const targetId of igScope?.target_ids ?? []) {
-        const fields =
-          "id,username,name,profile_picture_url,followers_count,follows_count,media_count";
-        const igUrl = `${FB_GRAPH_BASE}/${encodeURIComponent(
-          targetId
-        )}?fields=${fields}&access_token=${encodeURIComponent(accessToken)}`;
-        const igRes = await fetch(igUrl, { cache: "no-store" });
-        const igData = await igRes.json();
-        if (igRes.ok && igData.username) {
-          return {
-            user_id: String(igData.id ?? targetId),
-            username: igData.username,
-            name: igData.name,
-            account_type: "BUSINESS",
-            profile_picture_url: igData.profile_picture_url,
-            followers_count: igData.followers_count,
-            follows_count: igData.follows_count,
-            media_count: igData.media_count,
-          };
-        }
-        if (igData?.error?.message) {
-          throw new Error(`Instagram Graph error for ${targetId}: ${igData.error.message}`);
+      for (const g of granularScopes) {
+        if (!g.scope?.includes("instagram") || !Array.isArray(g.target_ids)) continue;
+        for (const targetId of g.target_ids) {
+          const fields =
+            "id,username,name,profile_picture_url,followers_count,follows_count,media_count";
+          const igUrl = `${FB_GRAPH_BASE}/${encodeURIComponent(
+            targetId
+          )}?fields=${fields}&access_token=${encodeURIComponent(accessToken)}`;
+          const igRes = await fetch(igUrl, { cache: "no-store" });
+          const igData = await igRes.json();
+          if (igRes.ok && igData.username) {
+            return {
+              user_id: String(igData.id ?? targetId),
+              username: igData.username,
+              name: igData.name,
+              account_type: "BUSINESS",
+              profile_picture_url: igData.profile_picture_url,
+              followers_count: igData.followers_count,
+              follows_count: igData.follows_count,
+              media_count: igData.media_count,
+            };
+          }
+          if (igData?.error?.message) {
+            throw new Error(`Instagram Graph error for ${targetId}: ${igData.error.message}`);
+          }
         }
       }
 
@@ -311,7 +311,29 @@ export async function fetchInstagramProfile(
       }
     }
 
-    // 2. Fallback: check Facebook Pages linked to an Instagram Business Account
+    // 2. Try /me/assigned_instagram_accounts (SUAT)
+    const assignedRes = await fetch(
+      `${FB_GRAPH_BASE}/me/assigned_instagram_accounts?fields=id,username,name,profile_picture_url,followers_count,follows_count,media_count&access_token=${encodeURIComponent(
+        accessToken
+      )}`,
+      { cache: "no-store" }
+    );
+    const assignedData = await assignedRes.json();
+    const assignedIg = Array.isArray(assignedData.data) ? assignedData.data[0] : null;
+    if (assignedIg?.username) {
+      return {
+        user_id: String(assignedIg.id),
+        username: assignedIg.username,
+        name: assignedIg.name,
+        account_type: "BUSINESS",
+        profile_picture_url: assignedIg.profile_picture_url,
+        followers_count: assignedIg.followers_count,
+        follows_count: assignedIg.follows_count,
+        media_count: assignedIg.media_count,
+      };
+    }
+
+    // 3. Fallback: check Facebook Pages linked to an Instagram Business Account
     const accountsUrl = `${FB_GRAPH_BASE}/me/accounts?fields=id,name,instagram_business_account{id,username,name,profile_picture_url,followers_count,follows_count,media_count}&access_token=${encodeURIComponent(
       accessToken
     )}`;
@@ -325,7 +347,7 @@ export async function fetchInstagramProfile(
     if (!match?.instagram_business_account) {
       throw new Error(
         data.error?.message ||
-          "No Instagram Business/Creator account linked to the selected Facebook Page."
+          `No Instagram account found (${debugSummary}; assigned=${JSON.stringify(assignedData?.error?.message || assignedData?.data?.length || 0)})`
       );
     }
     const ig = match.instagram_business_account;
