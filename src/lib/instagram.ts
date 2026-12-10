@@ -255,8 +255,7 @@ export async function fetchInstagramProfile(
           g.target_ids.length > 0
       );
 
-      const targetId = igScope?.target_ids?.[0];
-      if (targetId) {
+      for (const targetId of igScope?.target_ids ?? []) {
         const fields =
           "id,username,name,profile_picture_url,followers_count,follows_count,media_count";
         const igUrl = `${FB_GRAPH_BASE}/${encodeURIComponent(
@@ -274,6 +273,39 @@ export async function fetchInstagramProfile(
             followers_count: igData.followers_count,
             follows_count: igData.follows_count,
             media_count: igData.media_count,
+          };
+        }
+        if (igData?.error?.message) {
+          throw new Error(`Instagram Graph error for ${targetId}: ${igData.error.message}`);
+        }
+      }
+
+      // Check if business_management has a Business Portfolio ID with owned_instagram_accounts
+      const bizScope = granularScopes.find(
+        (g) =>
+          g.scope === "business_management" &&
+          Array.isArray(g.target_ids) &&
+          g.target_ids.length > 0
+      );
+      for (const bizId of bizScope?.target_ids ?? []) {
+        const ownedUrl = `${FB_GRAPH_BASE}/${encodeURIComponent(
+          bizId
+        )}/owned_instagram_accounts?fields=id,username,name,profile_picture_url,followers_count,follows_count,media_count&access_token=${encodeURIComponent(
+          accessToken
+        )}`;
+        const ownedRes = await fetch(ownedUrl, { cache: "no-store" });
+        const ownedData = await ownedRes.json();
+        const ig = Array.isArray(ownedData.data) ? ownedData.data[0] : null;
+        if (ig?.username) {
+          return {
+            user_id: String(ig.id),
+            username: ig.username,
+            name: ig.name,
+            account_type: "BUSINESS",
+            profile_picture_url: ig.profile_picture_url,
+            followers_count: ig.followers_count,
+            follows_count: ig.follows_count,
+            media_count: ig.media_count,
           };
         }
       }
