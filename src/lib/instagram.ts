@@ -24,6 +24,7 @@ export function isInstagramConfigured() {
 
 export function getInstagramRedirectUri(origin?: string) {
   const base = (
+    (origin && !origin.includes("localhost") ? origin : null) ||
     process.env.NEXT_PUBLIC_APP_URL ||
     origin ||
     "http://localhost:3000"
