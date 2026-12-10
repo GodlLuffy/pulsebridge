@@ -519,29 +519,33 @@ export async function publishInstagramReel(
   accessToken: string,
   videoUrl: string,
   caption: string,
-  shareToFeed = true
+  shareToFeed = true,
+  existingContainerId?: string
 ): Promise<{ id: string }> {
   const base = getGraphBase();
-  const createRes = await fetch(
-    `${base}/${encodeURIComponent(igUserId)}/media`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        media_type: "REELS",
-        video_url: videoUrl,
-        caption,
-        share_to_feed: String(shareToFeed),
-        access_token: accessToken,
-      }).toString(),
-    }
-  );
-  const created = await createRes.json();
-  if (!createRes.ok || !created.id) {
-    throw new Error(created.error?.message || "Failed to create Reel container.");
-  }
+  let containerId = existingContainerId;
 
-  const containerId = String(created.id);
+  if (!containerId) {
+    const createRes = await fetch(
+      `${base}/${encodeURIComponent(igUserId)}/media`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          media_type: "REELS",
+          video_url: videoUrl,
+          caption,
+          share_to_feed: String(shareToFeed),
+          access_token: accessToken,
+        }).toString(),
+      }
+    );
+    const created = await createRes.json();
+    if (!createRes.ok || !created.id) {
+      throw new Error(created.error?.message || "Failed to create Reel container.");
+    }
+    containerId = String(created.id);
+  }
 
   let finished = false;
   for (let i = 0; i < 15; i++) {

@@ -371,14 +371,31 @@ export const mcpHandler = createMcpHandler(
             video_url: string;
             caption: string;
             share_to_feed?: boolean;
+            container_id?: string;
           };
-          const published = await publishInstagramReel(
-            account.ig_user_id,
-            account.access_token,
-            payload.video_url,
-            payload.caption,
-            payload.share_to_feed ?? true
-          );
+          let published: { id: string };
+          try {
+            published = await publishInstagramReel(
+              account.ig_user_id,
+              account.access_token,
+              payload.video_url,
+              payload.caption,
+              payload.share_to_feed ?? true,
+              payload.container_id
+            );
+          } catch (reelErr) {
+            const msg = reelErr instanceof Error ? reelErr.message : "";
+            const match = msg.match(/Reel container (\d+) is still processing/);
+            if (match?.[1]) {
+              await admin
+                .from("pending_actions")
+                .update({
+                  payload: { ...payload, container_id: match[1] },
+                })
+                .eq("id", draft.id);
+            }
+            throw reelErr;
+          }
 
           await admin
             .from("pending_actions")
