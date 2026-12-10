@@ -3,6 +3,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { sha256 } from "@/lib/crypto";
 import { mcpHandler } from "@/lib/mcp-server";
 
+export const maxDuration = 60;
+
 const RATE_LIMIT_PER_MINUTE = 60;
 
 async function authenticateRequest(request: Request): Promise<{
