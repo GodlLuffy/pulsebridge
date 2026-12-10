@@ -478,13 +478,30 @@ export async function publishInstagramPhoto(
     throw new Error(created.error?.message || "Failed to create media container.");
   }
 
+  const containerId = String(created.id);
+
+  // Wait for Instagram to finish downloading & processing the image container
+  for (let i = 0; i < 6; i++) {
+    const statusRes = await fetch(
+      `${base}/${encodeURIComponent(
+        containerId
+      )}?fields=status_code&access_token=${encodeURIComponent(accessToken)}`
+    );
+    const statusData = await statusRes.json();
+    if (statusData.status_code === "FINISHED") break;
+    if (statusData.status_code === "ERROR") {
+      throw new Error("Instagram failed to process the image.");
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+
   const pubRes = await fetch(
     `${base}/${encodeURIComponent(igUserId)}/media_publish`,
     {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
-        creation_id: String(created.id),
+        creation_id: containerId,
         access_token: accessToken,
       }).toString(),
     }
