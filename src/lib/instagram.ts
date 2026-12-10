@@ -543,18 +543,28 @@ export async function publishInstagramReel(
 
   const containerId = String(created.id);
 
-  for (let i = 0; i < 5; i++) {
+  let finished = false;
+  for (let i = 0; i < 15; i++) {
     const statusRes = await fetch(
       `${base}/${encodeURIComponent(
         containerId
       )}?fields=status_code&access_token=${encodeURIComponent(accessToken)}`
     );
     const statusData = await statusRes.json();
-    if (statusData.status_code === "FINISHED") break;
+    if (statusData.status_code === "FINISHED") {
+      finished = true;
+      break;
+    }
     if (statusData.status_code === "ERROR") {
       throw new Error("Instagram failed to process the Reel video.");
     }
     await new Promise((r) => setTimeout(r, 3000));
+  }
+
+  if (!finished) {
+    throw new Error(
+      `Reel container ${containerId} is still processing on Instagram. Please retry in a few seconds.`
+    );
   }
 
   const pubRes = await fetch(
