@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sha256 } from "@/lib/crypto";
 import { mcpHandler } from "@/lib/mcp-server";
+import { getPublicOrigin } from "@/lib/oauth";
 
 export const maxDuration = 60;
 
@@ -25,12 +26,36 @@ async function authenticateRequest(request: Request): Promise<{
   if (!rawToken) return null;
 
   const admin = createAdminClient();
-  const keyHash = sha256(rawToken);
+  const tokenHash = sha256(rawToken);
 
+  // 1. Check OAuth 2.1 Access Tokens (Claude Web/App)
+  if (rawToken.startsWith("pb_oauth_")) {
+    const { data: oauthRow } = await admin
+      .from("oauth_tokens")
+      .select("user_id, client_id, access_expires_at, revoked_at")
+      .eq("access_token_hash", tokenHash)
+      .is("revoked_at", null)
+      .maybeSingle();
+
+    if (
+      !oauthRow ||
+      new Date(oauthRow.access_expires_at).getTime() < Date.now()
+    ) {
+      return null;
+    }
+
+    return {
+      userId: oauthRow.user_id,
+      token: rawToken,
+      clientId: oauthRow.client_id,
+    };
+  }
+
+  // 2. Check API Keys (Antigravity & Claude Code)
   const { data: keyRow } = await admin
     .from("api_keys")
     .select("id, user_id")
-    .eq("key_hash", keyHash)
+    .eq("key_hash", tokenHash)
     .maybeSingle();
 
   if (!keyRow) return null;
@@ -86,9 +111,16 @@ async function checkRateLimit(userId: string): Promise<boolean> {
 async function handleMcp(request: Request) {
   const auth = await authenticateRequest(request);
   if (!auth) {
+    const origin = getPublicOrigin(request);
     return NextResponse.json(
-      { error: "Unauthorized. Provide Authorization: Bearer <API_KEY> or X-API-Key." },
-      { status: 401 }
+      { error: "Unauthorized. Provide a Bearer OAuth token or API key." },
+      {
+        status: 401,
+        headers: {
+          "WWW-Authenticate": `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource"`,
+          "Access-Control-Allow-Origin": "*",
+        },
+      }
     );
   }
 
@@ -106,6 +138,17 @@ async function handleMcp(request: Request) {
       clientId: auth.clientId,
       scopes: ["mcp"],
       extra: { userId: auth.userId },
+    },
+  });
+}
+
+export async function OPTIONS() {
+  return new NextResponse(null, {
+    status: 204,
+    headers: {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization, X-API-Key, MCP-Protocol-Version, Mcp-Session-Id",
     },
   });
 }

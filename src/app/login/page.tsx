@@ -45,7 +45,8 @@ export default function LoginPage() {
         if (signUpError) throw signUpError;
 
         if (data.session) {
-          router.push("/dashboard");
+          const next = new URLSearchParams(window.location.search).get("next") || "/dashboard";
+          router.push(next);
           router.refresh();
         } else {
           setMessage(
@@ -59,7 +60,8 @@ export default function LoginPage() {
         });
         if (signInError) throw signInError;
 
-        router.push("/dashboard");
+        const next = new URLSearchParams(window.location.search).get("next") || "/dashboard";
+        router.push(next);
         router.refresh();
       }
     } catch (err) {
@@ -81,10 +83,11 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const supabase = createClient();
+      const next = new URLSearchParams(window.location.search).get("next") || "/dashboard";
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
         },
       });
       if (oauthError) throw oauthError;

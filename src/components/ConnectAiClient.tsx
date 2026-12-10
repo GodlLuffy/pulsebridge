@@ -244,7 +244,7 @@ export function ConnectAiClient({ mcpUrl }: { mcpUrl: string }) {
             </button>
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            For Claude Web/App (OAuth custom connector), support is added in Phase 4.
+            Connect via CLI using your API key header.
           </p>
           <pre className="mt-3 overflow-x-auto rounded-xl bg-slate-900 p-4 text-xs text-slate-100 whitespace-pre-wrap">
             {claudeCodeCmd}
@@ -254,6 +254,44 @@ export function ConnectAiClient({ mcpUrl }: { mcpUrl: string }) {
             <em>&ldquo;Show my Instagram profile and recent posts.&rdquo;</em>
           </p>
         </div>
+      </div>
+
+      {/* Claude Web / App OAuth Custom Connector */}
+      <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-6 shadow-sm">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div>
+            <h3 className="text-base font-semibold text-slate-900">
+              Claude Web / Desktop / Mobile (Custom Connector via OAuth 2.1)
+            </h3>
+            <p className="mt-1 text-xs text-slate-600">
+              Supports PKCE, Client ID Metadata Documents (CIMD), and Dynamic Client
+              Registration (DCR) automatically — no API key needed.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => copyText("claude-url", mcpUrl)}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+          >
+            {copiedId === "claude-url" ? "Copied URL!" : "Copy Connector URL"}
+          </button>
+        </div>
+        <ol className="mt-4 list-decimal space-y-1.5 pl-5 text-sm text-slate-700">
+          <li>
+            Open <strong>Claude</strong> → <strong>Settings</strong> →{" "}
+            <strong>Connectors</strong> → <strong>Add custom connector</strong>.
+          </li>
+          <li>
+            Name it <strong>{BRAND.name}</strong> and paste:{" "}
+            <code className="rounded bg-white px-1.5 py-0.5 text-xs border border-indigo-200">
+              {mcpUrl}
+            </code>
+          </li>
+          <li>
+            Click <strong>Connect</strong> and approve access on the {BRAND.name} OAuth
+            screen!
+          </li>
+        </ol>
       </div>
     </div>
   );
