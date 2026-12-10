@@ -236,6 +236,50 @@ export async function fetchInstagramProfile(
       }
     }
 
+    // 1. Unified Login (SUAT): check debug_token granular_scopes for the selected Instagram target_ids
+    const appId = process.env.INSTAGRAM_APP_ID;
+    const appSecret = process.env.INSTAGRAM_APP_SECRET;
+    if (appId && appSecret) {
+      const debugUrl = `${FB_GRAPH_BASE}/debug_token?input_token=${encodeURIComponent(
+        accessToken
+      )}&access_token=${encodeURIComponent(`${appId}|${appSecret}`)}`;
+      const debugRes = await fetch(debugUrl, { cache: "no-store" });
+      const debugData = await debugRes.json();
+      const granularScopes: Array<{ scope?: string; target_ids?: string[] }> =
+        debugData?.data?.granular_scopes ?? [];
+
+      const igScope = granularScopes.find(
+        (g) =>
+          (g.scope?.startsWith("instagram_") || g.scope === "instagram_basic") &&
+          Array.isArray(g.target_ids) &&
+          g.target_ids.length > 0
+      );
+
+      const targetId = igScope?.target_ids?.[0];
+      if (targetId) {
+        const fields =
+          "id,username,name,profile_picture_url,followers_count,follows_count,media_count";
+        const igUrl = `${FB_GRAPH_BASE}/${encodeURIComponent(
+          targetId
+        )}?fields=${fields}&access_token=${encodeURIComponent(accessToken)}`;
+        const igRes = await fetch(igUrl, { cache: "no-store" });
+        const igData = await igRes.json();
+        if (igRes.ok && igData.username) {
+          return {
+            user_id: String(igData.id ?? targetId),
+            username: igData.username,
+            name: igData.name,
+            account_type: "BUSINESS",
+            profile_picture_url: igData.profile_picture_url,
+            followers_count: igData.followers_count,
+            follows_count: igData.follows_count,
+            media_count: igData.media_count,
+          };
+        }
+      }
+    }
+
+    // 2. Fallback: check Facebook Pages linked to an Instagram Business Account
     const accountsUrl = `${FB_GRAPH_BASE}/me/accounts?fields=id,name,instagram_business_account{id,username,name,profile_picture_url,followers_count,follows_count,media_count}&access_token=${encodeURIComponent(
       accessToken
     )}`;
